@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project - Online Retail II</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/chart.umd.js') }}"></script>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="logo">
+      Online Retail II
+    </a>
+    <div class="navbar-nav">
+      <a class="nav-link" href="/">Prediction</a>
+      <a class="nav-link" href="/dashboard">Dashboard</a>
+      <a class="nav-link active" href="/project">Project</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container py-4">
+
+  <h1 class="h3 mb-1">Project Overview</h1>
+  <p class="note mb-4">
+    The whole project in six short sections: data, cleaning, analysis, RFM, clustering and the model.
+    Every number here was produced by the notebook in notebooks\project.ipynb.
+  </p>
+
+  <!-- 1. Data -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h4 mb-2">1. The data</h2>
+      <p class="mb-3">
+        The data is <strong>Online Retail II</strong> from the UCI Machine Learning Repository.
+        It comes from a UK online gift shop, and every row is one line of one invoice:
+        a product, a quantity, a price and a date. The file has two sheets
+        (2009-2010 and 2010-2011); we stack them into one table of
+        <strong>{{ facts.raw_rows }}</strong> rows and <strong>{{ facts.raw_columns }}</strong> columns,
+        from {{ facts.first_date }} to {{ facts.last_date }}.
+      </p>
+      <p class="mb-3">
+        The eight columns:
+        <span class="badge text-bg-light border">Invoice</span>
+        <span class="badge text-bg-light border">StockCode</span>
+        <span class="badge text-bg-light border">Description</span>
+        <span class="badge text-bg-light border">Quantity</span>
+        <span class="badge text-bg-light border">InvoiceDate</span>
+        <span class="badge text-bg-light border">Price</span>
+        <span class="badge text-bg-light border">Customer ID</span>
+        <span class="badge text-bg-light border">Country</span>
+      </p>
+      <p class="mb-0">
+        Source:
+        <a href="https://archive.ics.uci.edu/dataset/502/online+retail+ii" target="_blank" rel="noopener">
+          archive.ics.uci.edu/dataset/502/online+retail+ii
+        </a>
+      </p>
+    </div>
+  </div>
+
+  <!-- 2. Cleaning -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h4 mb-2">2. Cleaning</h2>
+      <p class="mb-3">
+        We removed the <strong>{{ facts.duplicates }}</strong> exact duplicate rows, separated the
+        cancelled invoices into their own table, removed the <strong>{{ facts.bad_prices }}</strong>
+        rows with a price of zero or below, and added one new column,
+        <code>TotalPrice = Quantity * Price</code>.
+        The <strong>{{ facts.missing_customer_id }}</strong> rows without a Customer ID stay in the
+        sales figures, but they are left out of the customer analysis, because RFM has to know
+        which customer a purchase belongs to.
+      </p>
+      <table class="table table-sm table-striped align-middle mb-0">
+        <thead>
+          <tr><th>Step</th><th class="text-end">Rows</th></tr>
+        </thead>
+        <tbody>
+          {% for row in cleaning %}
+          <tr>
+            <td>{{ row.Step }}</td>
+            <td class="text-end">{{ "{:,}".format(row.Rows) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 3. EDA -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h4 mb-2">3. What the data says</h2>
+      <p class="mb-3">
+        After cleaning we looked at the size of the business and at when it sells. Revenue rises
+        every autumn and <strong>peaks in November</strong>, and the United Kingdom is
+        <strong>{{ facts.uk_share }}</strong> of all revenue, so this is mostly a UK business.
+      </p>
+
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+          <div class="border rounded p-3 h-100">
+            <div class="kpi-title">Total Revenue</div>
+            <div class="kpi-value">&pound;{{ "{:,.0f}".format(revenue) }}</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="border rounded p-3 h-100">
+            <div class="kpi-title">Invoices</div>
+            <div class="kpi-value">{{ "{:,}".format(invoices) }}</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="border rounded p-3 h-100">
+            <div class="kpi-title">Customers</div>
+            <div class="kpi-value">{{ "{:,}".format(customers) }}</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="border rounded p-3 h-100">
+            <div class="kpi-title">Average Order Value</div>
+            <div class="kpi-value">&pound;{{ "{:,.2f}".format(aov) }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-box mb-4">
+        <canvas id="monthlyChart"></canvas>
+      </div>
+
+      <h3 class="h6 text-uppercase text-muted mb-2">Top 5 products by revenue</h3>
+      <p class="note mb-2">Grouped by product description, the same grouping as the top-products chart in the notebook.</p>
+      <table class="table table-sm table-striped align-middle mb-0">
+        <thead>
+          <tr><th>Product</th><th class="text-end">Revenue (GBP)</th></tr>
+        </thead>
+        <tbody>
+          {% for p in top_products %}
+          <tr>
+            <td>{{ p.Product }}</td>
+            <td class="text-end">{{ "{:,.0f}".format(p.Revenue) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 4. RFM -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h4 mb-2">4. RFM</h2>
+      <p class="mb-2">
+        For every one of the <strong>{{ facts.customers }}</strong> customers we computed three numbers:
+      </p>
+      <ul class="mb-3">
+        <li><strong>Recency</strong> - how many days since the last purchase.</li>
+        <li><strong>Frequency</strong> - how many separate invoices the customer has.</li>
+        <li><strong>Monetary</strong> - how much money the customer spent in total.</li>
+      </ul>
+      <p class="mb-0">
+        These three columns are very skewed: a few customers buy far more than everybody else.
+        So we apply <code>log1p</code> to make the big values smaller, and then
+        <code>StandardScaler</code> so all three columns have the same scale before K-Means.
+      </p>
+    </div>
+  </div>
+
+  <!-- 5. Clustering -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h4 mb-2">5. Clustering</h2>
+      <p class="mb-3">
+        K-Means with <strong>k = 4</strong> on the scaled RFM values. The elbow chart shows inertia
+        falling quickly until k = 4 and then flattening. The silhouette score is highest at k = 2
+        (0.438) and is 0.365 at k = 4: two clusters only split customers into active and inactive,
+        while four separate groups the business can act on. Each cluster is then named from its
+        own averages.
+      </p>
+
+      <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+          <div class="chart-box">
+            <canvas id="elbowChart"></canvas>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="chart-box">
+            <canvas id="silhouetteChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <table class="table table-sm table-striped align-middle mb-3">
+        <thead>
+          <tr>
+            <th>Segment</th>
+            <th class="text-end">Customers</th>
+            <th class="text-end">Avg Recency (days)</th>
+            <th class="text-end">Avg Frequency</th>
+            <th class="text-end">Avg Monetary (GBP)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in clusters %}
+          <tr>
+            <td>{{ c.Cluster_Name }}</td>
+            <td class="text-end">{{ "{:,}".format(c.Customers) }}</td>
+            <td class="text-end">{{ c.Avg_Recency }}</td>
+            <td class="text-end">{{ c.Avg_Frequency }}</td>
+            <td class="text-end">{{ "{:,.0f}".format(c.Avg_Monetary) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <p class="mb-0">
+        The VIP cluster is <strong>{{ facts.vip_customer_share }}</strong> of the customers and
+        <strong>{{ facts.vip_revenue_share }}</strong> of the revenue, which is why they are the
+        group to protect.
+      </p>
+    </div>
+  </div>
+
+  <!-- 6. Model -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h4 mb-2">6. The model</h2>
+      <p class="mb-3">
+        The question is: will this customer buy again in the next 90 days? The last date in the
+        data is {{ facts.last_date }}, so the last 90 days become the answer window and the cutoff
+        is <strong>{{ facts.cutoff_date }}</strong>. Each customer gets one row built only from data
+        before that date (Recency, Frequency, Monetary), and the label is 1 if the customer bought
+        again inside the window. There were <strong>{{ facts.model_customers }}</strong> customers in
+        the table and <strong>{{ facts.repeat_buyers }}</strong> of them bought again.
+      </p>
+      <p class="mb-4">
+        The best model on accuracy is <strong>Logistic Regression</strong>, saved inside one
+        Pipeline: <code>log1p</code>, then <code>StandardScaler</code>, then
+        <code>LogisticRegression</code>. On the test split it reaches
+        <strong>{{ facts.model_accuracy }}</strong> accuracy, against
+        <strong>{{ facts.baseline_accuracy }}</strong> for a dummy model that always predicts the
+        most common answer.
+      </p>
+      <a href="/" class="btn btn-primary">Try the prediction form</a>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  // The numbers below come from app.py, which reads the CSV files in data/.
+  const months = {{ months|tojson }};
+  const monthlyRevenue = {{ monthly_revenue|tojson }};
+  const ks = {{ ks|tojson }};
+  const inertia = {{ inertia|tojson }};
+  const silhouette = {{ silhouette|tojson }};
+
+  new Chart(document.getElementById("monthlyChart"), {
+    type: "line",
+    data: {
+      labels: months,
+      datasets: [{
+        label: "Revenue (GBP)",
+        data: monthlyRevenue,
+        borderColor: "#2f6feb",
+        backgroundColor: "rgba(47, 111, 235, 0.15)",
+        fill: true,
+        tension: 0.25
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { title: { display: true, text: "Monthly revenue (November is the peak)" } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  new Chart(document.getElementById("elbowChart"), {
+    type: "line",
+    data: {
+      labels: ks,
+      datasets: [{
+        label: "Inertia",
+        data: inertia,
+        borderColor: "#2f6feb",
+        backgroundColor: "rgba(47, 111, 235, 0.15)",
+        fill: true,
+        tension: 0.25
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { title: { display: true, text: "Elbow method: inertia by k" } },
+      scales: { x: { title: { display: true, text: "k (number of clusters)" } } }
+    }
+  });
+
+  new Chart(document.getElementById("silhouetteChart"), {
+    type: "line",
+    data: {
+      labels: ks,
+      datasets: [{
+        label: "Silhouette score",
+        data: silhouette,
+        borderColor: "#3aa17e",
+        backgroundColor: "rgba(58, 161, 126, 0.15)",
+        fill: true,
+        tension: 0.25
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { title: { display: true, text: "Silhouette score by k" } },
+      scales: { x: { title: { display: true, text: "k (number of clusters)" } } }
+    }
+  });
+</script>
+</body>
+</html>

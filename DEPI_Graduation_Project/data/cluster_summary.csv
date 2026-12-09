@@ -1,0 +1,5 @@
+Cluster_Name,Customers,Avg_Recency,Avg_Frequency,Avg_Monetary
+VIP Customers,1183,27.7,19.2,10448.1
+Recent Customers,1246,28.2,3.0,841.4
+At Risk Customers,1453,227.6,5.1,1920.5
+Lost Customers,1970,392.5,1.4,316.7

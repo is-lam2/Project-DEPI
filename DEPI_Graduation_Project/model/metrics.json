@@ -1,0 +1,15 @@
+{
+  "model": "Logistic Regression (log1p + StandardScaler)",
+  "features": [
+    "Recency",
+    "Frequency",
+    "Monetary"
+  ],
+  "test_accuracy": 0.7329,
+  "test_roc_auc": 0.7983,
+  "test_f1": 0.6619,
+  "train_rows": 4204,
+  "test_rows": 1052,
+  "customers": 5256,
+  "sample_probability": 0.7973
+}

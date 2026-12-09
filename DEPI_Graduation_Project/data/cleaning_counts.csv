@@ -1,0 +1,6 @@
+Step,Rows
+Raw data (both sheets),1067371
+After removing exact duplicates,1033036
+Rows with a Customer ID (customer analysis),797885
+Sales rows used for the dashboard,1003231
+Cancelled invoices kept separately,17913

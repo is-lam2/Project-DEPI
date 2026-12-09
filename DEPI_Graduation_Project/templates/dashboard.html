@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard - Sales and Customer Segments</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/chart.umd.js') }}"></script>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="logo">
+      Online Retail II
+    </a>
+    <div class="navbar-nav">
+      <a class="nav-link" href="/">Prediction</a>
+      <a class="nav-link active" href="/dashboard">Dashboard</a>
+      <a class="nav-link" href="/project">Project</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container py-4">
+
+  <h1 class="h3 mb-4">Sales Dashboard</h1>
+
+  <!-- Four KPI cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <div class="card shadow-sm h-100 kpi-card">
+        <div class="card-body">
+          <div class="kpi-title">Total Revenue</div>
+          <div class="kpi-value">&pound;{{ "{:,.0f}".format(revenue) }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card shadow-sm h-100 kpi-card">
+        <div class="card-body">
+          <div class="kpi-title">Invoices</div>
+          <div class="kpi-value">{{ "{:,}".format(invoices) }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card shadow-sm h-100 kpi-card">
+        <div class="card-body">
+          <div class="kpi-title">Customers</div>
+          <div class="kpi-value">{{ "{:,}".format(customers) }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card shadow-sm h-100 kpi-card">
+        <div class="card-body">
+          <div class="kpi-title">Average Order Value</div>
+          <div class="kpi-value">&pound;{{ "{:,.2f}".format(aov) }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monthly revenue -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h5 mb-1">Monthly Revenue</h2>
+      <p class="note">December 2009 to December 2011. Revenue peaks every November.</p>
+      <div class="chart-box">
+        <canvas id="monthlyChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top countries -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h5 mb-1">Top 10 Countries by Revenue</h2>
+      <p class="note">The United Kingdom alone is about 85% of revenue, so the other countries look small next to it.</p>
+      <div class="chart-box">
+        <canvas id="countryChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <h1 class="h3 mt-5 mb-4">Customer Segments</h1>
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h5 mb-1">The four K-Means clusters</h2>
+      <p class="note">K-Means with k = 4 on the RFM values (log1p, then StandardScaler). Each cluster is named from its own averages.</p>
+      <table class="table table-striped align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Segment</th>
+            <th>Customers</th>
+            <th>Avg Recency (days)</th>
+            <th>Avg Frequency</th>
+            <th>Avg Monetary (GBP)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in clusters %}
+          <tr>
+            <td>{{ c.Cluster_Name }}</td>
+            <td>{{ "{:,}".format(c.Customers) }}</td>
+            <td>{{ c.Avg_Recency }}</td>
+            <td>{{ c.Avg_Frequency }}</td>
+            <td>{{ "{:,.0f}".format(c.Avg_Monetary) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h5 mb-1">Average Monetary per Cluster</h2>
+      <p class="note">The VIP cluster is 20% of the customers and brings most of the revenue.</p>
+      <div class="chart-box">
+        <canvas id="monetaryChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h5 mb-1">Frequency vs Monetary (one point = one customer)</h2>
+      <p class="note">The vertical axis is a log scale, because a few customers spend far more than the rest. Most customers sit at the bottom left: one or two invoices and a small total.</p>
+      <div class="chart-box tall">
+        <canvas id="scatterChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  // All the numbers below come from app.py, which reads the CSV files in data/.
+  const months = {{ months|tojson }};
+  const monthlyRevenue = {{ monthly_revenue|tojson }};
+  const countries = {{ countries|tojson }};
+  const countryRevenue = {{ country_revenue|tojson }};
+  const names = {{ names|tojson }};
+  const avgMonetary = {{ avg_monetary|tojson }};
+  const points = {{ points|tojson }};
+
+  const colors = {
+    "VIP Customers": "#2f6feb",
+    "Recent Customers": "#3aa17e",
+    "At Risk Customers": "#e8a33d",
+    "Lost Customers": "#c94f4f"
+  };
+
+  new Chart(document.getElementById("monthlyChart"), {
+    type: "line",
+    data: {
+      labels: months,
+      datasets: [{
+        label: "Revenue (GBP)",
+        data: monthlyRevenue,
+        borderColor: "#2f6feb",
+        backgroundColor: "rgba(47, 111, 235, 0.15)",
+        fill: true,
+        tension: 0.25
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  new Chart(document.getElementById("countryChart"), {
+    type: "bar",
+    data: {
+      labels: countries,
+      datasets: [{
+        label: "Revenue (GBP)",
+        data: countryRevenue,
+        backgroundColor: "#3aa17e"
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false
+    }
+  });
+
+  new Chart(document.getElementById("monetaryChart"), {
+    type: "bar",
+    data: {
+      labels: names,
+      datasets: [{
+        label: "Average Monetary (GBP)",
+        data: avgMonetary,
+        backgroundColor: names.map(function (name) { return colors[name]; })
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  // One dataset per cluster, so the legend shows the four names.
+  const scatterData = names.map(function (name) {
+    return {
+      label: name,
+      data: points
+        .filter(function (p) { return p.cluster === name; })
+        .map(function (p) { return { x: p.frequency, y: p.monetary }; }),
+      backgroundColor: colors[name],
+      pointRadius: 2
+    };
+  });
+
+  new Chart(document.getElementById("scatterChart"), {
+    type: "scatter",
+    data: { datasets: scatterData },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { title: { display: true, text: "Frequency (number of invoices)" } },
+        y: {
+          type: "logarithmic",
+          title: { display: true, text: "Monetary (GBP, log scale)" },
+          ticks: { maxTicksLimit: 6 }
+        }
+      }
+    }
+  });
+</script>
+</body>
+</html>

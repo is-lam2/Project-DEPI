@@ -1,0 +1,17 @@
+key,value
+raw_rows,"1,067,371"
+raw_columns,8
+first_date,December 2009
+last_date,December 2011
+duplicates,"34,335"
+missing_customer_id,"235,151"
+bad_prices,"6,019"
+customers,"5,852"
+uk_share,85.3%
+vip_customer_share,20.2%
+vip_revenue_share,73.5%
+model_accuracy,73.3%
+baseline_accuracy,56.5%
+cutoff_date,10 September 2011
+model_customers,"5,256"
+repeat_buyers,"2,288"
